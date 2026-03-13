@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Notes</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
+        .note { border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; border-radius: 5px; }
+        .note-header { font-size: 0.8em; color: gray; margin-bottom: 5px; }
+        button { cursor: pointer; padding: 5px 10px; margin-right: 5px; }
+        .btn-edit { color: blue; border-color: blue; background: white; }
+        .btn-delete { color: red; border-color: red; background: white; }
+    </style>
+</head>
+<body>
+    <h1>📝 Daily Notes</h1>
+    
+    <form id="noteForm">
+        <input type="text" id="noteInput" placeholder="Tulis catatan baru..." required style="width: 70%; padding: 5px;">
+        <button type="submit">Tambah</button>
+    </form>
+
+    <div id="notesContainer" style="margin-top: 20px;"></div>
+
+    <script>
+        const API_URL = "http://localhost:3000/api/notes";
+        let currentNotes = []; // Menyimpan data catatan sementara di frontend
+
+        // Fungsi Load Data
+        async function fetchNotes() {
+            try {
+                const res = await fetch(API_URL);
+                currentNotes = await res.json();
+                
+                const container = document.getElementById('notesContainer');
+                container.innerHTML = '';
+                
+                currentNotes.forEach(note => {
+                    container.innerHTML += `
+                        <div class="note">
+                            <div class="note-header">ID: ${note.id} | ${note.timestamp}</div>
+                            <div>${note.content}</div>
+                            <div style="margin-top: 10px;">
+                                <button class="btn-edit" onclick="updateNote(${note.id})">Edit</button>
+                                <button class="btn-delete" onclick="deleteNote(${note.id})">Hapus</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                console.error("Gagal mengambil data. Pastikan server.ts menyala!", error);
+            }
+        }
+
+        // Fungsi Tambah Data
+        document.getElementById('noteForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('noteInput');
+            await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: input.value })
+            });
+            input.value = '';
+            fetchNotes();
+        });
+
+        // Fungsi Update/Edit Data
+        async function updateNote(id) {
+            // Cari teks catatan yang lama berdasarkan ID
+            const noteToEdit = currentNotes.find(n => n.id === id);
+            
+            // Munculkan pop-up input ke user, dengan teks lama sebagai default
+            const newContent = prompt("Edit catatan Anda:", noteToEdit.content);
+            
+            // Jika user menekan OK dan teksnya tidak kosong
+            if (newContent !== null && newContent.trim() !== "") {
+                await fetch(`${API_URL}/${id}`, { 
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: newContent })
+                });
+                fetchNotes(); // Segarkan tampilan
+            }
+        }
+
+        // Fungsi Hapus Data
+        async function deleteNote(id) {
+            const confirmDelete = confirm("Apakah Anda yakin ingin menghapus catatan ini?");
+            if (confirmDelete) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                fetchNotes();
+            }
+        }
+
+        // Panggil pertama kali saat halaman dimuat
+        fetchNotes();
+    </script>
+</body>
+</html>
